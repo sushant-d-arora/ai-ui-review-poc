@@ -1,0 +1,78 @@
+name: Download Figma image
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  download-image:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+
+    steps:
+      - name: Download reference image from Figma
+        env:
+          FIGMA_TOKEN: ${{ secrets.FIGMA_TOKEN }}
+          FIGMA_FILE_KEY: GyyJdxAvJzaEZzSnpy1vkl
+          FIGMA_NODE_ID: "1:3"
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          if [ -z "$FIGMA_TOKEN" ]; then
+            echo "::error::FIGMA_TOKEN secret is missing."
+            exit 1
+          fi
+
+          mkdir -p output
+
+          # Ask Figma to render the selected frame as a PNG.
+          status=$(curl --silent --show-error \
+            --connect-timeout 15 --max-time 120 \
+            --get \
+            --header "X-Figma-Token: $FIGMA_TOKEN" \
+            --data-urlencode "ids=$FIGMA_NODE_ID" \
+            --data-urlencode "format=png" \
+            --data-urlencode "scale=1" \
+            --output figma-response.json \
+            --write-out "%{http_code}" \
+            "https://api.figma.com/v1/images/$FIGMA_FILE_KEY")
+
+          if [ "$status" != "200" ]; then
+            echo "::error::Figma returned HTTP $status. Check token permissions, expiration, and file access."
+            exit 1
+          fi
+
+          image_url=$(jq -er \
+            --arg id "$FIGMA_NODE_ID" \
+            '.images[$id] | select(type == "string" and startswith("https://"))' \
+            figma-response.json) || {
+              echo "::error::Figma did not return an image. Check the node ID."
+              exit 1
+            }
+
+          # Download the image without forwarding the Figma token.
+          curl --fail --silent --show-error --location \
+            --proto '=https' --proto-redir '=https' \
+            --connect-timeout 15 --max-time 120 \
+            "$image_url" \
+            --output output/login-reference.png
+
+          # Verify the downloaded file has a PNG signature.
+          python3 - <<'PY'
+          from pathlib import Path
+          image = Path("output/login-reference.png")
+          if not image.read_bytes().startswith(b"\x89PNG\r\n\x1a\n"):
+              raise SystemExit("The downloaded file is not a PNG.")
+          print(f"Downloaded PNG successfully: {image.stat().st_size} bytes")
+          PY
+
+      - name: Save downloadable image
+        uses: actions/upload-artifact@v4
+        with:
+          name: figma-reference
+          path: output/login-reference.png
+          if-no-files-found: error
+          retention-days: 7

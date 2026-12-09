@@ -25,93 +25,118 @@ jobs:
       - name: Download Figma reference and PR screenshot
         env:
           FIGMA_TOKEN: ${{ secrets.FIGMA_TOKEN }}
+        shell: bash
         run: |
           python3 - <<'PY'
           import json
           import os
           import re
+          import urllib.error
           import urllib.parse
           import urllib.request
-          import urllib.error
           from datetime import datetime, timedelta, timezone
           from pathlib import Path
 
+          MAX_BYTES = 20 * 1024 * 1024
+
           def download(url, headers=None):
-            request = urllib.request.Request(
-              url, headers=headers or {}
-            )
-            # Log only the host; avoid exposing signed download URLs.
-            host = urllib.parse.urlparse(url).hostname
-            print(f"Requesting image/data from: {host}", flush=True)
+              request = urllib.request.Request(
+                  url, headers=headers or {}
+              )
+              host = urllib.parse.urlparse(url).hostname
+              print(f"Requesting data from: {host}", flush=True)
 
-          try:
-              with urllib.request.urlopen(request, timeout=90) as response:
-                  print(f"HTTP status: {response.status}", flush=True)
-                  data = response.read(20 * 1024 * 1024 + 1)
+              try:
+                  with urllib.request.urlopen(
+                      request, timeout=90
+                  ) as response:
+                      print(
+                          f"HTTP status: {response.status}",
+                          flush=True,
+                      )
+                      data = response.read(MAX_BYTES + 1)
 
-          except urllib.error.HTTPError as error:
-              print(f"HTTP error: {error.code} from {host}", flush=True)
-      
-              for name in [
-                  "Retry-After",
-                  "X-Figma-Plan-Tier",
-                  "X-Figma-Rate-Limit-Type",
-                  "X-Figma-Upgrade-Link",
-                  "Date",
-              ]:
+              except urllib.error.HTTPError as error:
                   print(
-                      f"{name}: {error.headers.get(name, '(not provided)')}",
+                      f"HTTP error: {error.code} from {host}",
                       flush=True,
                   )
 
-              retry_after = error.headers.get("Retry-After", "")
-              if retry_after.isdigit():
-                  seconds = int(retry_after)
-                  retry_at = (
-                      datetime.now(timezone.utc)
-                      + timedelta(seconds=seconds)
-                  )
-                  print(
-                      f"Wait: {seconds} seconds "
-                      f"({seconds / 3600:.1f} hours)",
-                      flush=True,
-                  )
-                print(
-                    f"Earliest retry, UTC: {retry_at.isoformat()}",
-                    flush=True,
-                )
+                  for name in [
+                      "Retry-After",
+                      "X-Figma-Plan-Tier",
+                      "X-Figma-Rate-Limit-Type",
+                      "X-Figma-Upgrade-Link",
+                      "Date",
+                  ]:
+                      value = error.headers.get(
+                          name, "(not provided)"
+                      )
+                      print(f"{name}: {value}", flush=True)
 
-              raise SystemExit(
-                  "Download failed. See HTTP status and headers above."
-              ) from None
-      
-          except urllib.error.URLError as error:
-              raise SystemExit(
-                  f"Network or timeout error from {host}: {error.reason}"
-              ) from None
+                  retry_after = error.headers.get(
+                      "Retry-After", ""
+                  )
+                  if retry_after.isdigit():
+                      seconds = int(retry_after)
+                      retry_at = (
+                          datetime.now(timezone.utc)
+                          + timedelta(seconds=seconds)
+                      )
+                      print(
+                          f"Wait: {seconds} seconds "
+                          f"({seconds / 3600:.1f} hours)",
+                          flush=True,
+                      )
+                      print(
+                          "Earliest retry, UTC: "
+                          f"{retry_at.isoformat()}",
+                          flush=True,
+                      )
 
-          except TimeoutError:
-              raise SystemExit(
-                  f"Request to {host} timed out after 90 seconds."
-              ) from None
-      
-          if len(data) > 20 * 1024 * 1024:
-              raise SystemExit("Download exceeds the POC's 20 MB limit.")
-      
-          return data
+                  raise SystemExit(
+                      "Download failed. See HTTP details above."
+                  ) from None
+
+              except urllib.error.URLError as error:
+                  raise SystemExit(
+                      f"Network or timeout error from {host}: "
+                      f"{error.reason}"
+                  ) from None
+
+              except TimeoutError:
+                  raise SystemExit(
+                      f"Request to {host} timed out."
+                  ) from None
+
+              if len(data) > MAX_BYTES:
+                  raise SystemExit(
+                      "Download exceeds the 20 MB limit."
+                  )
+
+              return data
 
           def save_image(url, filename):
               if urllib.parse.urlparse(url).scheme != "https":
-                  raise SystemExit("Image URL must use HTTPS.")
+                  raise SystemExit(
+                      "Image URL must use HTTPS."
+                  )
+
               data = download(url)
               is_png = data.startswith(b"\x89PNG\r\n\x1a\n")
               is_jpeg = data.startswith(b"\xff\xd8\xff")
+
               if not (is_png or is_jpeg):
                   raise SystemExit(
-                      "Expected a PNG or JPEG. Check the image link."
+                      "Expected a PNG or JPEG. "
+                      "Check the image link."
                   )
+
               Path(filename).write_bytes(data)
-              print(f"Saved {filename}: {len(data)} bytes")
+              print(
+                  f"Saved {filename}: {len(data)} bytes",
+                  flush=True,
+              )
 
           event = json.loads(
               Path(os.environ["GITHUB_EVENT_PATH"]).read_text()
@@ -120,58 +145,78 @@ jobs:
 
           figma_match = re.search(
               r'https://www\.figma\.com/design/[^\s<>")]+',
-              body
+              body,
           )
           if not figma_match:
-              raise SystemExit("No Figma design link in PR description.")
+              raise SystemExit(
+                  "No Figma design link in PR description."
+              )
 
           figma_url = urllib.parse.urlparse(
               figma_match.group().replace("&amp;", "&")
           )
           file_key = figma_url.path.split("/")[2]
           query = urllib.parse.parse_qs(figma_url.query)
-          node_id = query.get("node-id", [""])[0].replace("-", ":")
+          node_id = query.get(
+              "node-id", [""]
+          )[0].replace("-", ":")
 
           if not node_id:
-              raise SystemExit("Figma link must include node-id.")
+              raise SystemExit(
+                  "Figma link must include node-id."
+              )
 
-          # Supports GitHub's uploaded-image Markdown and HTML links.
           screenshot_match = re.search(
               r'https://(?:github\.com/user-attachments/assets/'
               r'|user-images\.githubusercontent\.com/)'
               r'[^\s<>"\)]+',
-              body
+              body,
           )
           if not screenshot_match:
               raise SystemExit(
-                  "No uploaded screenshot found. Drag a PNG or JPEG "
-                  "into the PR description and save it."
+                  "No uploaded screenshot found. "
+                  "Drag a PNG or JPEG into the PR description."
               )
 
           token = os.environ.get("FIGMA_TOKEN", "")
           if not token:
-              raise SystemExit("FIGMA_TOKEN secret is missing.")
+              raise SystemExit(
+                  "FIGMA_TOKEN secret is missing."
+              )
 
           params = urllib.parse.urlencode({
               "ids": node_id,
               "format": "png",
-              "scale": "1"
+              "scale": "1",
           })
           api_url = (
-              f"https://api.figma.com/v1/images/{file_key}?{params}"
+              f"https://api.figma.com/v1/images/"
+              f"{file_key}?{params}"
           )
-          result = json.loads(download(
-              api_url, {"X-Figma-Token": token}
-          ))
-          reference_url = result.get("images", {}).get(node_id)
+
+          result = json.loads(
+              download(
+                  api_url,
+                  {"X-Figma-Token": token},
+              )
+          )
+          reference_url = result.get(
+              "images", {}
+          ).get(node_id)
+
           if not reference_url:
               raise SystemExit(
-                  "Figma returned no image. Check the frame link."
+                  "Figma returned no image. "
+                  "Check the frame link."
               )
 
           Path("images").mkdir(exist_ok=True)
-          save_image(reference_url, "images/reference.png")
-          save_image(screenshot_match.group(), "images/actual.png")
+          save_image(
+              reference_url, "images/reference.png"
+          )
+          save_image(
+              screenshot_match.group(), "images/actual.png"
+          )
           PY
 
       - name: Install Copilot CLI
@@ -180,6 +225,7 @@ jobs:
       - name: Compare images with Copilot
         env:
           COPILOT_GITHUB_TOKEN: ${{ secrets.COPILOT_GITHUB_TOKEN }}
+        shell: bash
         run: |
           set -euo pipefail
 
@@ -198,6 +244,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
           PR_NUMBER: ${{ github.event.pull_request.number }}
+        shell: bash
         run: |
           {
             echo "## Copilot UI comparison"

@@ -32,17 +32,73 @@ jobs:
           import re
           import urllib.parse
           import urllib.request
+          import urllib.error
+          from datetime import datetime, timedelta, timezone
           from pathlib import Path
 
           def download(url, headers=None):
-              request = urllib.request.Request(
-                  url, headers=headers or {}
-              )
+            request = urllib.request.Request(
+              url, headers=headers or {}
+            )
+            # Log only the host; avoid exposing signed download URLs.
+            host = urllib.parse.urlparse(url).hostname
+            print(f"Requesting image/data from: {host}", flush=True)
+
+          try:
               with urllib.request.urlopen(request, timeout=90) as response:
+                  print(f"HTTP status: {response.status}", flush=True)
                   data = response.read(20 * 1024 * 1024 + 1)
-              if len(data) > 20 * 1024 * 1024:
-                  raise SystemExit("Download exceeds the POC's 20 MB limit.")
-              return data
+
+          except urllib.error.HTTPError as error:
+              print(f"HTTP error: {error.code} from {host}", flush=True)
+      
+              for name in [
+                  "Retry-After",
+                  "X-Figma-Plan-Tier",
+                  "X-Figma-Rate-Limit-Type",
+                  "X-Figma-Upgrade-Link",
+                  "Date",
+              ]:
+                  print(
+                      f"{name}: {error.headers.get(name, '(not provided)')}",
+                      flush=True,
+                  )
+
+              retry_after = error.headers.get("Retry-After", "")
+              if retry_after.isdigit():
+                  seconds = int(retry_after)
+                  retry_at = (
+                      datetime.now(timezone.utc)
+                      + timedelta(seconds=seconds)
+                  )
+                  print(
+                      f"Wait: {seconds} seconds "
+                      f"({seconds / 3600:.1f} hours)",
+                      flush=True,
+                  )
+                print(
+                    f"Earliest retry, UTC: {retry_at.isoformat()}",
+                    flush=True,
+                )
+
+              raise SystemExit(
+                  "Download failed. See HTTP status and headers above."
+              ) from None
+      
+          except urllib.error.URLError as error:
+              raise SystemExit(
+                  f"Network or timeout error from {host}: {error.reason}"
+              ) from None
+
+          except TimeoutError:
+              raise SystemExit(
+                  f"Request to {host} timed out after 90 seconds."
+              ) from None
+      
+          if len(data) > 20 * 1024 * 1024:
+              raise SystemExit("Download exceeds the POC's 20 MB limit.")
+      
+          return data
 
           def save_image(url, filename):
               if urllib.parse.urlparse(url).scheme != "https":

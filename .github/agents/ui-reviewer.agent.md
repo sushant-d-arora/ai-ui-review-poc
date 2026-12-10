@@ -56,6 +56,20 @@ and incorrect radio-button selection.
 
 Do not claim exact pixel measurements from visual inspection.
 
+## Strict comparison boundary
+
+Once the matching component is located, report findings only
+about elements inside that component.
+
+Completely omit surrounding screen content from all report
+sections, including "Needs verification". Do not list unrelated
+elements merely to explain that they are out of scope.
+
+"Needs verification" is only for uncertain differences within
+the target component, or uncertainty about locating it.
+
+If there are no uncertain findings within scope, write "None."
+
 ## Response format
 
 Start every response with:

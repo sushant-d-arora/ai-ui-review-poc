@@ -330,7 +330,7 @@ jobs:
             -p "Compare the attached reference and actual screenshots using your review rules and response format." \
             --attachment "$PWD/images/reference.png" \
             --attachment "$PWD/images/actual.png" \
-            --silent > review.md
+            2>&1 | tee review.md
 
           test -s review.md
 

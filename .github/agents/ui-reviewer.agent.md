@@ -69,6 +69,26 @@ Report only clearly visible internal differences. Do not classify
 subtle differences caused by resizing, antialiasing, or uncertain
 visual estimation as confirmed defects.
 
+## Localization and content expansion
+
+When both images show full screens, compare corresponding
+elements across the full screen. When the reference shows
+only a component, limit comparison to that component.
+
+Allow translated text, natural line wrapping, and content-driven
+increases in button, row, or card size. These adaptations are
+not defects when readability, padding, and alignment remain sound.
+
+Allow appropriate RTL layout for Arabic, including leading and
+trailing alignment changes and directional navigation mirroring.
+
+Continue reporting clipping, overlap, missing controls,
+incorrect states, and clearly inadequate internal padding.
+Do not excuse unrelated design changes because language differs.
+
+Separate expected localization adaptations from defects.
+Do not claim exact translation correctness without approved strings.
+
 ## Strict comparison boundary
 
 Once the matching component is located, report findings only

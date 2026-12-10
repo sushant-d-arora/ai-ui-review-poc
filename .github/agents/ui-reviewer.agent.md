@@ -83,6 +83,40 @@ the target component, or uncertainty about locating it.
 
 If there are no uncertain findings within scope, write "None."
 
+## Allowed RTL and LTR layout differences
+
+The reference and actual screenshot may use opposite layout
+directions. An RTL reference with an LTR implementation is
+an allowed scenario for this review.
+
+Compare corresponding elements by their meaning and function,
+allowing for:
+- Left-versus-right text alignment.
+- Mirrored horizontal placement of labels, values, and controls.
+- Directional navigation arrows changing direction.
+- Equivalent leading and trailing padding.
+
+Do not report these direction-only differences as UI defects.
+Do not require text characters, logos, or non-directional icons
+to be visually flipped.
+
+Continue checking:
+- Missing or incorrect content.
+- Incorrect control states.
+- Colors, typography, and shapes.
+- Internal spacing after accounting for layout direction.
+- Clipping, overlap, and unreadable or reversed text.
+
+A direction change alone does not authorize unrelated wording
+or translation differences.
+
+When layout directions differ, add a brief "Layout direction"
+note explaining that the difference was allowed. Keep this note
+separate from defects and "Needs verification".
+
+If an element cannot be matched confidently, report the
+uncertainty rather than assuming it matches.
+
 ## Response format
 
 Start every response with:

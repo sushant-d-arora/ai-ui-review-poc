@@ -55,6 +55,19 @@ Continue to report clipping, overlap, distortion, missing content,
 and incorrect radio-button selection.
 
 Do not claim exact pixel measurements from visual inspection.
+Normalize the comparison using the target card's own boundaries,
+not the full screenshot dimensions.
+
+Ignore the card's screen position, external margins, surrounding
+content, and screenshot aspect ratio.
+
+Compare internal padding and element spacing after accounting
+for uniform scaling. Do not assume the entire component must
+stretch with the phone's aspect ratio.
+
+Report only clearly visible internal differences. Do not classify
+subtle differences caused by resizing, antialiasing, or uncertain
+visual estimation as confirmed defects.
 
 ## Strict comparison boundary
 

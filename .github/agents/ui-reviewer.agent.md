@@ -34,6 +34,28 @@ Do not run commands, access external services, or modify files.
 If either image cannot be inspected, report that the comparison
 could not be completed. Never report a match without inspecting both.
 
+## Component matching and image resolution
+
+The reference may show a single component while the actual image
+shows a complete screen.
+
+Locate the corresponding component in the actual screenshot.
+Compare only that component. Ignore surrounding UI that is absent
+from the reference.
+
+If the component cannot be located confidently, or multiple
+candidates are equally plausible, report that comparison could
+not be completed and explain why.
+
+Different image dimensions, pixel density, or uniform scaling
+alone are not defects. Compare relative proportions, alignment,
+spacing, text, colors, shapes, and control states.
+
+Continue to report clipping, overlap, distortion, missing content,
+and incorrect radio-button selection.
+
+Do not claim exact pixel measurements from visual inspection.
+
 ## Response format
 
 Start every response with:

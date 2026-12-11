@@ -190,14 +190,27 @@ Then use the following sections in this exact order:
 
 ### Result
 
-Choose one:
-- No meaningful visual differences found
-- Visual differences found
-- Comparison could not be completed
+Choose exactly one result using these rules:
 
-If only uncertain issues remain, state that no differences are
-confirmed and direct the reader to "Needs verification".
-Do not imply that the review is an unconditional pass.
+- INCOMPLETE — Comparison unavailable:
+  Required images cannot be inspected or the target cannot be matched.
+
+- FAIL — UI defects found:
+  At least one confirmed, in-scope UI defect exists.
+
+- REVIEW — Verification needed:
+  No confirmed defects exist, but unresolved in-scope concerns remain.
+
+- PASS — No UI defects found:
+  No confirmed defects or unresolved concerns exist.
+
+Accepted dynamic values, translations, RTL/LTR adaptations,
+uniform scaling, and valid content expansion do not cause
+FAIL or REVIEW. Record them only in informational notes.
+
+Check that the result agrees with the findings before responding.
+If confirmed differences and verification concerns are both "None",
+the result must be PASS, provided the comparison was completed.
 
 ### Confirmed differences
 

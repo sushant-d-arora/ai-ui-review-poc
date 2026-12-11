@@ -19,7 +19,7 @@ jobs:
       github.actor == github.repository_owner &&
       github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 15
 
     steps:
       - name: Load UI reviewer agent from PR branch
@@ -31,12 +31,13 @@ jobs:
             .github/agents/ui-reviewer.agent.md
           sparse-checkout-cone-mode: false
 
-      - name: Download reference and actual screenshot
+      - name: Download all reference and actual images
         env:
           FIGMA_TOKEN: ${{ secrets.FIGMA_TOKEN }}
         shell: bash
         run: |
           python3 - <<'PY'
+          import html
           import json
           import os
           import re
@@ -49,11 +50,14 @@ jobs:
           MAX_BYTES = 20 * 1024 * 1024
 
           def download(url, headers=None):
+              if urllib.parse.urlparse(url).scheme != "https":
+                  raise RuntimeError("Download URL must use HTTPS.")
+
+              host = urllib.parse.urlparse(url).hostname
+              print(f"Requesting data from: {host}", flush=True)
               request = urllib.request.Request(
                   url, headers=headers or {}
               )
-              host = urllib.parse.urlparse(url).hostname
-              print(f"Requesting data from: {host}", flush=True)
 
               try:
                   with urllib.request.urlopen(
@@ -78,16 +82,15 @@ jobs:
                       "X-Figma-Upgrade-Link",
                       "Date",
                   ]:
-                      value = error.headers.get(
-                          name, "(not provided)"
+                      print(
+                          f"{name}: "
+                          f"{error.headers.get(name, '(not provided)')}",
+                          flush=True,
                       )
-                      print(f"{name}: {value}", flush=True)
 
-                  retry_after = error.headers.get(
-                      "Retry-After", ""
-                  )
-                  if retry_after.isdigit():
-                      seconds = int(retry_after)
+                  retry = error.headers.get("Retry-After", "")
+                  if retry.isdigit():
+                      seconds = int(retry)
                       retry_at = (
                           datetime.now(timezone.utc)
                           + timedelta(seconds=seconds)
@@ -98,8 +101,7 @@ jobs:
                           flush=True,
                       )
                       print(
-                          "Earliest retry, UTC: "
-                          f"{retry_at.isoformat()}",
+                          f"Earliest retry, UTC: {retry_at.isoformat()}",
                           flush=True,
                       )
 
@@ -109,8 +111,7 @@ jobs:
 
               except urllib.error.URLError as error:
                   raise RuntimeError(
-                      f"Network or timeout error from {host}: "
-                      f"{error.reason}"
+                      f"Network error from {host}: {error.reason}"
                   ) from None
 
               except TimeoutError:
@@ -120,103 +121,88 @@ jobs:
 
               if len(data) > MAX_BYTES:
                   raise RuntimeError(
-                      "Download exceeds the 20 MB limit."
+                      "Download exceeds the 20 MB per-file limit."
                   )
 
               return data
 
-          def save_image(url, filename):
-              if urllib.parse.urlparse(url).scheme != "https":
-                  raise RuntimeError(
-                      "Image URL must use HTTPS."
-                  )
-
+          def save_image(url, stem):
               data = download(url)
-              is_png = data.startswith(b"\x89PNG\r\n\x1a\n")
-              is_jpeg = data.startswith(b"\xff\xd8\xff")
 
-              if not (is_png or is_jpeg):
+              if data.startswith(b"\x89PNG\r\n\x1a\n"):
+                  extension = ".png"
+              elif data.startswith(b"\xff\xd8\xff"):
+                  extension = ".jpg"
+              else:
                   raise RuntimeError(
-                      "Expected a PNG or JPEG. "
-                      "Check the image link."
+                      "Expected a PNG or JPEG image."
                   )
 
-              Path(filename).write_bytes(data)
+              path = Path(str(stem) + extension)
+              path.write_bytes(data)
               print(
-                  f"Saved {filename}: {len(data)} bytes",
+                  f"Saved {path}: {len(data)} bytes",
                   flush=True,
               )
+              return str(path)
+
+          def unique(items):
+              return list(dict.fromkeys(items))
 
           event = json.loads(
               Path(os.environ["GITHUB_EVENT_PATH"]).read_text()
           )
-          body = event["pull_request"].get("body") or ""
+          body = html.unescape(
+              event["pull_request"].get("body") or ""
+          )
 
-          def image_under_heading(heading):
+          def images_under_heading(heading):
               section = re.search(
                   rf"^##[ \t]+{re.escape(heading)}[ \t]*\r?$"
                   rf"(.*?)(?=^##[ \t]+|\Z)",
                   body,
                   re.MULTILINE | re.DOTALL,
               )
-              if not section:
-                  return None
 
-              image = re.search(
+              if not section:
+                  return []
+
+              return unique(re.findall(
                   r'https://(?:github\.com/user-attachments/assets/'
                   r'|user-images\.githubusercontent\.com/)'
                   r'[^\s<>"\)]+',
                   section.group(1),
-              )
-              return image.group() if image else None
+              ))
 
-          fallback_url = image_under_heading(
+          fallback_urls = images_under_heading(
               "Reference screenshot (fallback)"
           )
-          actual_url = image_under_heading(
+          actual_urls = images_under_heading(
               "Actual screenshot"
           )
 
-          if not actual_url:
+          print(
+              f"PR fallback images found: {len(fallback_urls)}",
+              flush=True,
+          )
+          print(
+              f"PR actual screenshots found: {len(actual_urls)}",
+              flush=True,
+          )
+
+          if not actual_urls:
               raise SystemExit(
-                  "Upload a PNG or JPEG under "
+                  "Upload PNG or JPEG images under "
                   "'## Actual screenshot'."
               )
 
-          figma_match = re.search(
-              r'https://www\.figma\.com/design/[^\s<>")]+',
-              body,
-          )
-          if not figma_match:
-              raise SystemExit(
-                  "No Figma design link in PR description."
-              )
+          reference_dir = Path("images/reference")
+          actual_dir = Path("images/actual")
+          reference_dir.mkdir(parents=True, exist_ok=True)
+          actual_dir.mkdir(parents=True, exist_ok=True)
 
-          figma_url = urllib.parse.urlparse(
-              figma_match.group().replace("&amp;", "&")
-          )
-          file_key = figma_url.path.split("/")[2]
-          query = urllib.parse.parse_qs(figma_url.query)
-          node_id = query.get(
-              "node-id", [""]
-          )[0].replace("-", ":")
-
-          if not node_id:
-              raise SystemExit(
-                  "Figma link must include node-id."
-              )
-
-          params = urllib.parse.urlencode({
-              "ids": node_id,
-              "format": "png",
-              "scale": "1",
-          })
-          api_url = (
-              f"https://api.figma.com/v1/images/"
-              f"{file_key}?{params}"
-          )
-
-          Path("images").mkdir(exist_ok=True)
+          reference_paths = []
+          actual_paths = []
           reference_source = "Figma API"
 
           try:
@@ -226,37 +212,80 @@ jobs:
                       "FIGMA_TOKEN secret is missing."
                   )
 
+              figma_links = unique(re.findall(
+                  r'https://www\.figma\.com/design/[^\s<>")]+',
+                  body,
+              ))
+
+              if not figma_links:
+                  raise RuntimeError(
+                      "No Figma design link found."
+                  )
+
+              # Group node IDs by file to avoid one API call per node.
+              files = {}
+              for link in figma_links:
+                  parsed = urllib.parse.urlparse(link)
+                  parts = parsed.path.strip("/").split("/")
+                  query = urllib.parse.parse_qs(parsed.query)
+                  node_id = query.get(
+                      "node-id", [""]
+                  )[0].replace("-", ":")
+
+                  if len(parts) < 2 or not node_id:
+                      raise RuntimeError(
+                          "Each Figma link must include a node-id."
+                      )
+
+                  file_key = parts[1]
+                  files.setdefault(file_key, [])
+                  if node_id not in files[file_key]:
+                      files[file_key].append(node_id)
+
               print(
                   "Attempting Figma reference download...",
                   flush=True,
               )
-              result = json.loads(
-                  download(
+
+              for file_key, node_ids in files.items():
+                  params = urllib.parse.urlencode({
+                      "ids": ",".join(node_ids),
+                      "format": "png",
+                      "scale": "1",
+                  })
+                  api_url = (
+                      f"https://api.figma.com/v1/images/"
+                      f"{file_key}?{params}"
+                  )
+
+                  result = json.loads(download(
                       api_url,
                       {"X-Figma-Token": token},
-                  )
-              )
+                  ))
 
-              if not isinstance(result, dict):
-                  raise ValueError(
-                      "Unexpected response from Figma."
-                  )
+                  if not isinstance(result, dict):
+                      raise RuntimeError(
+                          "Unexpected Figma response."
+                      )
 
-              images = result.get("images") or {}
-              if not isinstance(images, dict):
-                  raise ValueError(
-                      "Unexpected image map from Figma."
-                  )
+                  image_map = result.get("images") or {}
+                  if not isinstance(image_map, dict):
+                      raise RuntimeError(
+                          "Unexpected Figma image map."
+                      )
 
-              reference_url = images.get(node_id)
-              if not isinstance(reference_url, str):
-                  raise ValueError(
-                      "Figma returned no image for this node."
-                  )
+                  for node_id in node_ids:
+                      url = image_map.get(node_id)
+                      if not isinstance(url, str):
+                          raise RuntimeError(
+                              f"Figma returned no image for {node_id}."
+                          )
 
-              save_image(
-                  reference_url, "images/reference.png"
-              )
+                      index = len(reference_paths) + 1
+                      reference_paths.append(save_image(
+                          url,
+                          reference_dir / f"reference-{index:02d}",
+                      ))
 
           except (RuntimeError, ValueError) as error:
               print(
@@ -264,58 +293,108 @@ jobs:
                   flush=True,
               )
 
-              if not fallback_url:
+              # Use the complete fallback set instead of mixing
+              # partially downloaded Figma images with fallback images.
+              for path in reference_dir.iterdir():
+                  if path.is_file():
+                      path.unlink()
+              reference_paths = []
+
+              if not fallback_urls:
                   raise SystemExit(
-                      "No fallback image found under "
+                      "No fallback images found under "
                       "'## Reference screenshot (fallback)'."
                   )
 
+              reference_source = "PR-uploaded fallback"
               print(
-                  "Using fallback reference uploaded in the PR.",
+                  "Downloading all PR fallback references...",
                   flush=True,
               )
 
-              try:
-                  save_image(
-                      fallback_url, "images/reference.png"
-                  )
-              except RuntimeError as fallback_error:
-                  raise SystemExit(
-                      f"Fallback download failed: {fallback_error}"
-                  ) from None
+              for index, url in enumerate(fallback_urls, start=1):
+                  reference_paths.append(save_image(
+                      url,
+                      reference_dir / f"reference-{index:02d}",
+                  ))
 
-              reference_source = "PR-uploaded fallback"
+          for index, url in enumerate(actual_urls, start=1):
+              actual_paths.append(save_image(
+                  url,
+                  actual_dir / f"actual-{index:02d}",
+              ))
 
-          try:
-              save_image(actual_url, "images/actual.png")
-          except RuntimeError as error:
-              raise SystemExit(
-                  f"Actual screenshot download failed: {error}"
-              ) from None
-
+          manifest = {
+              "reference_source": reference_source,
+              "references": reference_paths,
+              "actuals": actual_paths,
+          }
+          Path("images/manifest.json").write_text(
+              json.dumps(manifest, indent=2) + "\n"
+          )
           Path("reference-source.txt").write_text(
               reference_source + "\n"
           )
-          print(
-              f"Reference source: {reference_source}",
-              flush=True,
+
+          # These paths identify attachment groups, not matching pairs.
+          prompt = [
+              "Review all attached images using the ui-reviewer rules.",
+              "",
+              "REFERENCE attachments:",
+          ]
+          prompt.extend(
+              f"- {path}" for path in reference_paths
+          )
+          prompt.extend([
+              "",
+              "ACTUAL screenshot attachments:",
+          ])
+          prompt.extend(
+              f"- {path}" for path in actual_paths
+          )
+          prompt.extend([
+              "",
+              "Attachment numbers do not define matching pairs.",
+              "Inspect every reference and actual screenshot.",
+              "First match each actual to the appropriate reference "
+              "state using visible content and component context.",
+              "Then compare the matched pairs.",
+              "A reference may contain several state variants.",
+              "Do not compare images by upload order.",
+              "Do not assume different states are defects.",
+              "",
+              "For this diagnostic run, include a compact "
+              "'Image matching' section after Result.",
+              "List every actual filename and its matched reference "
+              "filename and state, or explain its matching ambiguity.",
+              "This diagnostic section is required even on PASS.",
+              "Then provide the normal conditional Findings "
+              "and Feedback sections.",
+          ])
+          Path("comparison-prompt.txt").write_text(
+              "\n".join(prompt) + "\n"
           )
 
-          summary_path = os.environ.get(
-              "GITHUB_STEP_SUMMARY"
+          counts = (
+              f"{len(reference_paths)} reference images and "
+              f"{len(actual_paths)} actual screenshots"
           )
+          print(f"Ready to attach: {counts}", flush=True)
+
+          summary_path = os.environ.get("GITHUB_STEP_SUMMARY")
           if summary_path:
               with open(summary_path, "a") as summary:
                   summary.write(
                       "### UI comparison inputs\n"
-                      f"Reference source: **{reference_source}**\n"
+                      f"Reference source: **{reference_source}**\n\n"
+                      f"Ready to attach: **{counts}**\n"
                   )
           PY
 
       - name: Install Copilot CLI
         run: npm install -g @github/copilot
 
-      - name: Compare images using UI reviewer agent
+      - name: Compare all images using UI reviewer agent
         env:
           COPILOT_GITHUB_TOKEN: ${{ secrets.COPILOT_GITHUB_TOKEN }}
         shell: bash
@@ -324,12 +403,35 @@ jobs:
 
           test -f .github/agents/ui-reviewer.agent.md
 
+          attachment_args=()
+          reference_count=0
+          actual_count=0
+
+          while IFS= read -r image; do
+            test -s "$image"
+            attachment_args+=(--attachment "$PWD/$image")
+            reference_count=$((reference_count + 1))
+            echo "Reference attachment: $image"
+          done < <(jq -r '.references[]' images/manifest.json)
+
+          while IFS= read -r image; do
+            test -s "$image"
+            attachment_args+=(--attachment "$PWD/$image")
+            actual_count=$((actual_count + 1))
+            echo "Actual attachment: $image"
+          done < <(jq -r '.actuals[]' images/manifest.json)
+
+          if (( reference_count == 0 || actual_count == 0 )); then
+            echo "::error::Both reference and actual images are required."
+            exit 1
+          fi
+
+          echo "Attaching $reference_count references and $actual_count actual screenshots."
           echo "Running custom agent: ui-reviewer"
 
           copilot --agent=ui-reviewer \
-            -p "Compare the attached reference and actual screenshots using your review rules and response format." \
-            --attachment "$PWD/images/reference.png" \
-            --attachment "$PWD/images/actual.png" \
+            -p "$(cat comparison-prompt.txt)" \
+            "${attachment_args[@]}" \
             2>&1 | tee review.md
 
           test -s review.md
@@ -362,5 +464,6 @@ jobs:
             images/
             review.md
             reference-source.txt
+            comparison-prompt.txt
           if-no-files-found: ignore
           retention-days: 7

@@ -219,40 +219,109 @@ Refer to field names, such as Account name or Vehicle VIN.
 Summarize accepted value differences briefly under Feedback.
 They are informational and do not cause FAIL or REVIEW.
 
-## Review completeness
+## Detailed inspection and review completeness
 
-Complete the visual review before deciding the result or shortening
-the response. Finding one defect is not a reason to stop reviewing.
+Match the images first, then review each matched pair separately.
+A correct state match does not mean the component visually matches.
 
-For each matched screen or component, inspect all in-scope regions:
-- Headers and titles.
-- Each field, value, and adjacent icon or action.
-- Buttons and other controls.
-- Content edges and containers.
+Complete the following checks for every matched pair before moving
+to the next pair. Keep these checks out of the final report unless
+they produce a finding.
 
-For dynamic or translated text, explicitly check whether longer
-content:
-- Overlaps an adjacent icon, button, or label.
+### Structure and content
+
+Check every in-scope heading, field, label, button, icon, and container.
+Check for missing, unexpected, clipped, overlapping, or unreadable
+content.
+
+Do not stop reviewing a pair after finding its first defect.
+Do not stop reviewing other pairs because the overall result is FAIL.
+
+### Icon details
+
+Compare corresponding icons by their visible structure, not only
+their recognizable meaning.
+
+Check:
+- Missing or additional strokes, segments, dots, and other parts.
+- Orientation and placement of those parts.
+- Outline versus filled appearance.
+- Icon size and position relative to its containing control.
+
+An icon can represent the correct action or state while still
+containing a visual defect.
+
+Report missing or additional parts when clearly distinguishable.
+Do not guess the number of parts when the image is too small or
+unclear. Report a specific uncertainty only when visible evidence
+suggests a mismatch.
+
+Do not require animated indicators to have identical rotation or
+animation phase unless the task explicitly requires it.
+
+### Internal spacing and alignment
+
+Compare relationships between elements within each component:
+- Icon-to-label gap.
+- Text-to-action-icon clearance.
+- Top, bottom, leading, and trailing padding.
+- Alignment of icons and labels with neighboring controls.
+- Position of content within its own tile or container.
+
+Account for uniform scaling and accepted responsive adaptations.
+
+A spacing defect does not require actual overlap. A clearly reduced
+gap or shifted element may be a defect when the reference preserves
+more separation and no accepted adaptation explains the change.
+
+Do not use differences in the component's external screen position
+as evidence of an internal spacing defect.
+
+### Colors and shapes
+
+Inspect each control's border, fill, icon, and label separately.
+A matching icon color does not prove its border or fill matches.
+
+Compare corner shapes independently of state and color.
+Do not assume neighboring controls or different screenshots share
+the same styling without inspecting them.
+
+### Dynamic and translated content
+
+Accept permitted changes in values and wording, while checking
+their effect on layout.
+
+Check whether longer content:
 - Extends underneath an edit or other action icon.
+- Overlaps an adjacent label, button, or control.
 - Is clipped at a field or container boundary.
-- Removes necessary spacing between text and controls.
+- Removes necessary internal spacing.
 
-Accept differences in the values themselves. Do not accept layout
-damage caused by those values.
+Accepted content changes do not excuse resulting layout defects.
 
-A longer account name overlapping a pencil/edit icon is a defect,
-even though changing the account name is allowed.
+### Final completeness check
+
+Before writing the report, revisit each matched pair for:
+- Small icon details.
+- Internal gaps and padding.
+- Border, fill, and corner shape.
+- Text clearance and clipping.
+
+Distinguish an observed match from a detail that cannot be resolved.
+Do not claim to have zoomed, cropped, measured, or used tools when
+those operations were not actually available.
 
 Report every distinct, clearly visible defect found within scope.
-Do not limit Findings to one issue or only the most obvious issue.
+Do not limit findings to the most obvious issue or one issue per image.
+
 Group findings only when all affected elements remain identified.
+Keep uncertain observations separate from confirmed defects.
 
-Output brevity applies to wording, not review coverage.
-Do not omit defects to keep the report short.
+Do not invent findings or assume a required number of defects.
+Positive cases may have no defects; negative cases may have several.
 
-Before responding, make a second visual pass through the in-scope
-regions to check for additional defects. Do not invent findings
-to meet an expected number of issues.
+Output brevity applies to wording, not inspection coverage.
+Keep the final report compact without omitting discovered defects.
 
 ## Response format
 

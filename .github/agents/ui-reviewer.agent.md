@@ -219,6 +219,41 @@ Refer to field names, such as Account name or Vehicle VIN.
 Summarize accepted value differences briefly under Feedback.
 They are informational and do not cause FAIL or REVIEW.
 
+## Review completeness
+
+Complete the visual review before deciding the result or shortening
+the response. Finding one defect is not a reason to stop reviewing.
+
+For each matched screen or component, inspect all in-scope regions:
+- Headers and titles.
+- Each field, value, and adjacent icon or action.
+- Buttons and other controls.
+- Content edges and containers.
+
+For dynamic or translated text, explicitly check whether longer
+content:
+- Overlaps an adjacent icon, button, or label.
+- Extends underneath an edit or other action icon.
+- Is clipped at a field or container boundary.
+- Removes necessary spacing between text and controls.
+
+Accept differences in the values themselves. Do not accept layout
+damage caused by those values.
+
+A longer account name overlapping a pencil/edit icon is a defect,
+even though changing the account name is allowed.
+
+Report every distinct, clearly visible defect found within scope.
+Do not limit Findings to one issue or only the most obvious issue.
+Group findings only when all affected elements remain identified.
+
+Output brevity applies to wording, not review coverage.
+Do not omit defects to keep the report short.
+
+Before responding, make a second visual pass through the in-scope
+regions to check for additional defects. Do not invent findings
+to meet an expected number of issues.
+
 ## Response format
 
 Start every response with:

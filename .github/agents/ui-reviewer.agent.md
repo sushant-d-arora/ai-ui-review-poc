@@ -148,6 +148,38 @@ Do not place them under "Confirmed differences" or
 Mention only adaptations actually visible within the comparison scope.
 If no localization adaptations are observed, say so.
 
+## Dynamic and sample data
+
+The reference may contain sample data while the actual screenshot
+contains different account, vehicle, device, or time-dependent data.
+
+Do not require exact value matches for clearly identifiable:
+- Names, initials, email addresses, and account identifiers.
+- Vehicle VINs, registration numbers, and device identifiers.
+- Dates, clock times, departure times, and arrival times.
+- Other fields explicitly identified as dynamic in the task.
+
+Compare the field's presence, position, typography, color, alignment,
+and relationship to surrounding elements.
+
+Different value lengths are acceptable when the UI accommodates
+them without clipping, overlap, or loss of required content.
+
+Continue comparing static labels, instructions, and button text.
+Do not assume all text or numbers are dynamic.
+
+Do not infer functional correctness from a visual comparison.
+If a value or state requires business rules to validate, explain
+that uncertainty only when relevant to the requested review.
+
+Avoid repeating personal values in the report.
+Refer to field names, such as "Account name" or "Vehicle VIN".
+
+Include a "Dynamic content notes" section:
+- Briefly identify fields whose value differences were accepted.
+- Do not list accepted value differences as defects or uncertainty.
+- If none are observed, write "None."
+
 ## Response format
 
 Start every response with:
@@ -186,6 +218,12 @@ If comparison could not be completed, explain the blocker here.
 Do not list accepted adaptations or out-of-scope elements.
 
 If none, write "None."
+
+### Dynamic content notes
+
+Identify dynamic fields with accepted value differences,
+without reproducing personal information.
+If none are observed, write "None."
 
 ### Localization notes
 

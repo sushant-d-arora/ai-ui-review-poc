@@ -430,7 +430,33 @@ jobs:
           echo "Running custom agent: ui-reviewer"
 
           copilot --agent=ui-reviewer \
-            -p "$(cat comparison-prompt.txt)" \
+            -p "$(cat comparison-prompt.txt)
+
+          DIAGNOSTIC OUTPUT FOR THIS RUN:
+          Before the overall Result, include a Visual observations table.
+          For every matched pair, describe the central state-changing tile
+          in the reference and actual separately.
+          
+          Use these columns:
+          Actual filename | Reference filename | Property |
+          Reference observation | Actual observation | Same/Different/Unclear
+          
+          Include separate rows for:
+          - Icon structure and visible parts, including any strokes.
+          - Border color.
+          - Fill color.
+          - Corner shape.
+          - Space between the icon and its label.
+          
+          Inspect each image independently before comparing observations.
+          Do not assume appearance matches because the state matches.
+          If a detail cannot be resolved, write Unclear rather than guessing.
+          Do not assume a particular number of defects exists.
+          
+          Base the final findings and result on these observations.
+          This diagnostic table overrides the normal brevity requirements
+          for this run. Continue reviewing the remaining in-scope component
+          elements using the agent rules." \
             "${attachment_args[@]}" \
             2>&1 | tee review.md
 

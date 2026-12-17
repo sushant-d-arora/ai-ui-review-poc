@@ -1,0 +1,41 @@
+name: Fetch Figma nodes
+
+on:
+  pull_request:
+    types: [opened, edited, synchronize]
+
+permissions:
+  contents: read
+
+jobs:
+  fetch-nodes:
+    if: >-
+      github.event.pull_request.user.login == github.repository_owner &&
+      github.actor == github.repository_owner &&
+      github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+
+    steps:
+      - name: Check out fetch script and reference files
+        uses: actions/checkout@v6
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+
+      - name: Fetch and validate NotificationScreen JSON
+        env:
+          FIGMA_TOKEN: ${{ secrets.FIGMA_TOKEN }}
+        run: python3 -u .github/scripts/fetch-figma-nodes.py
+
+      - name: Print NotificationScreen JSON
+        run: python3 -m json.tool artifacts/figma-nodes.json
+
+      - name: Upload Figma reference files
+        uses: actions/upload-artifact@v4
+        with:
+          name: notification-screen-reference
+          path: |
+            artifacts/figma-nodes.json
+            artifacts/reference.png
+          if-no-files-found: error

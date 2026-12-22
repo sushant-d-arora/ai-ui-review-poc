@@ -1,0 +1,42 @@
+{
+  "variables": {
+    "VariableID:1:62": "NotificationTokens.ScreenBackground",
+    "VariableID:1:63": "NotificationTokens.CardBackground",
+    "VariableID:1:64": "NotificationTokens.Action",
+    "VariableID:1:65": "NotificationTokens.PrimaryText",
+    "VariableID:1:66": "NotificationTokens.SecondaryText",
+    "VariableID:1:67": "NotificationTokens.ActionLabel",
+    "VariableID:1:68": "NotificationTokens.Divider",
+    "VariableID:1:69": "NotificationTokens.SwitchOffTrack",
+    "VariableID:1:70": "NotificationTokens.SwitchThumb",
+    "VariableID:1:71": "NotificationTokens.ContainerPadding",
+    "VariableID:1:72": "NotificationTokens.ItemSpacing"
+  },
+  "properties": {
+    "1:91": {"appearance.cornerRadius": "NotificationTokens.CardRadius"},
+    "1:114": {"appearance.cornerRadius": "NotificationTokens.ButtonRadius"}
+  },
+  "typography": [
+    {"fontFamily": "Inter", "fontWeight": 600, "fontSize": 24, "lineHeightPx": 32, "letterSpacing": 0, "token": "NotificationTokens.TitleStyle"},
+    {"fontFamily": "Inter", "fontWeight": 600, "fontSize": 16, "lineHeightPx": 24, "letterSpacing": 0, "token": "NotificationTokens.HeadingStyle"},
+    {"fontFamily": "Inter", "fontWeight": 600, "fontSize": 14, "lineHeightPx": 20, "letterSpacing": 0, "token": "NotificationTokens.LabelStyle"},
+    {"fontFamily": "Inter", "fontWeight": 400, "fontSize": 14, "lineHeightPx": 20, "letterSpacing": 0, "token": "NotificationTokens.BodyStyle"}
+  ],
+  "components": {
+    "7ed9d508026d26da4b0bb0884e675e4c24178d90": {
+      "composable": "NotificationRow",
+      "source": "android/app/src/main/java/com/example/myapplication/NotificationScreen.kt",
+      "callbacks": ["onCheckedChange"],
+      "arguments": {
+        "label": {"path": ["TextContainer", "Label"]},
+        "description": {"path": ["TextContainer", "Description"]},
+        "checked": {
+          "path": ["Toggle"],
+          "componentSetKey": "fe7b94b57136b3d3f3d087c3b41f1d811a0cbea6",
+          "variantProperty": "State",
+          "values": {"On": true, "Off": false}
+        }
+      }
+    }
+  }
+}
